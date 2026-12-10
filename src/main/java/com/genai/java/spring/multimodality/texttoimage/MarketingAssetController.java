@@ -2,11 +2,8 @@ package com.genai.java.spring.multimodality.texttoimage;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.image.ImageModel;
-import org.springframework.ai.image.ImageOptions;
 import org.springframework.ai.image.ImagePrompt;
 import org.springframework.ai.image.ImageResponse;
-import org.springframework.ai.openai.OpenAiImageOptions;
-import org.springframework.ai.openai.api.ResponseFormat;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -42,7 +39,7 @@ public class MarketingAssetController {
 //                .height(1024)
 //                .style("vivid") // "natural"
 //                .quality("hd")
-//                .N(1)
+//                .n(1)
 //                .responseFormat("url")
 //                .build();
         ImagePrompt imagePrompt = new ImagePrompt(SYSTEM_PROMPT + "-" + description);

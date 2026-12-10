@@ -1,8 +1,5 @@
 package com.genai.java.spring.aiagent.dataaccess.repository.impl;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.genai.java.spring.aiagent.agent.records.Plan;
 import com.genai.java.spring.aiagent.dataaccess.repository.ReviewStateRepository;
 import com.genai.java.spring.aiagent.dto.ApprovalRequestData;
@@ -14,6 +11,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.sql.ResultSet;
 import java.util.LinkedHashMap;
@@ -25,22 +25,22 @@ import java.util.Map;
 public class ReviewStateRepositoryImpl implements ReviewStateRepository {
 
     private final JdbcTemplate jdbcTemplate;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
-    public ReviewStateRepositoryImpl(JdbcTemplate jdbcTemplate, ObjectMapper objectMapper) {
+    public ReviewStateRepositoryImpl(JdbcTemplate jdbcTemplate, JsonMapper jsonMapper) {
         this.jdbcTemplate = jdbcTemplate;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
     }
 
     @Override
-    public int upsertReviewState(ReviewState state) throws JsonProcessingException {
-        String planJson = state.getPlan() != null ? objectMapper.writeValueAsString(state.getPlan()) : null;
+    public int upsertReviewState(ReviewState state) throws JacksonException {
+        String planJson = state.getPlan() != null ? jsonMapper.writeValueAsString(state.getPlan()) : null;
         String pendingApprovalJson = state.getPendingApproval() != null ?
-                objectMapper.writeValueAsString(state.getPendingApproval()) : null;
+                jsonMapper.writeValueAsString(state.getPendingApproval()) : null;
         String promptHistoryJson = state.getPromptHistory() != null ?
-                objectMapper.writeValueAsString(state.getPromptHistory()) : null;
+                jsonMapper.writeValueAsString(state.getPromptHistory()) : null;
         String approvalHistoryJson = state.getApprovalHistory() != null ?
-                objectMapper.writeValueAsString(state.getApprovalHistory()) : null;
+                jsonMapper.writeValueAsString(state.getApprovalHistory()) : null;
 
         return jdbcTemplate.update(REVIEW_STATE_SNAPSHOT_UPSERT_SQL,
                 state.getId(),
@@ -108,7 +108,7 @@ public class ReviewStateRepositoryImpl implements ReviewStateRepository {
         try {
             String promptHistoryJson = rs.getString("prompt_history");
             if (promptHistoryJson != null) {
-                Map<String, String> promptHistory = objectMapper.readValue(promptHistoryJson,
+                Map<String, String> promptHistory = jsonMapper.readValue(promptHistoryJson,
                         new TypeReference<Map<String, String>>() {
                         });
                 state.setPromptHistory(promptHistory);
@@ -123,7 +123,7 @@ public class ReviewStateRepositoryImpl implements ReviewStateRepository {
         try {
             String planJson = rs.getString("plan_json");
             if (planJson != null) {
-                Plan plan = objectMapper.readValue(planJson, Plan.class);
+                Plan plan = jsonMapper.readValue(planJson, Plan.class);
                 state.setPlan(plan);
             }
         } catch (Exception e) {
@@ -135,7 +135,7 @@ public class ReviewStateRepositoryImpl implements ReviewStateRepository {
         try {
             String pendingApprovalJson = rs.getString("pending_approval");
             if (pendingApprovalJson != null) {
-                PendingApproval pendingApproval = objectMapper.readValue(pendingApprovalJson, PendingApproval.class);
+                PendingApproval pendingApproval = jsonMapper.readValue(pendingApprovalJson, PendingApproval.class);
                 state.setPendingApproval(pendingApproval);
             }
         } catch (Exception e) {
@@ -147,7 +147,7 @@ public class ReviewStateRepositoryImpl implements ReviewStateRepository {
         try {
             String approvalHistoryJson = rs.getString("approval_history");
             if (approvalHistoryJson != null) {
-                Map<String, List<ApprovalRequestData>> approvalHistory = objectMapper.readValue(approvalHistoryJson,
+                Map<String, List<ApprovalRequestData>> approvalHistory = jsonMapper.readValue(approvalHistoryJson,
                         new TypeReference<Map<String, List<ApprovalRequestData>>>() {
                         });
                 state.setApprovalHistory(approvalHistory);

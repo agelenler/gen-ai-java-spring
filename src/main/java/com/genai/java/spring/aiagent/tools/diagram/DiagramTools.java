@@ -9,10 +9,9 @@ import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.chat.prompt.ChatOptions;
+import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
-import org.springframework.ai.openai.api.ResponseFormat;
+import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.io.FileSystemResource;
@@ -92,24 +91,23 @@ public class DiagramTools {
         return base + " Hints: " + String.join(",", hints);
     }
 
-    private ChatOptions getChatOptions() {
+    private OpenAiChatOptions.Builder getChatOptions() {
         return OpenAiChatOptions.builder()
                 .temperature(diagramToolProperties.getTemperature())
-                .responseFormat(ResponseFormat.builder()
-                        .type(ResponseFormat.Type.JSON_OBJECT)
-                        .build())
-                .build();
+                .responseFormat(OpenAiChatModel.ResponseFormat.builder()
+                        .type(OpenAiChatModel.ResponseFormat.Type.JSON_OBJECT)
+                        .build());
     }
 
-    private DiagramExtractResult doExtractDiagram(String id, String userText, String mime, FileSystemResource resource, ChatOptions chatOptions) {
+    private DiagramExtractResult doExtractDiagram(String id, String userText, String mime, FileSystemResource resource, OpenAiChatOptions.Builder chatOptionsBuilder) {
         return chatClient.prompt()
                 .system(SYSTEM_PROMPT)
                 .user(u -> {
                     u.text(userText);
                     u.media(MimeType.valueOf(mime), resource);
                 })
-                .options(chatOptions)
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, id))
+                .options(chatOptionsBuilder)
+                .advisors(SessionAdvisors.session(id))
                 .call()
                 .entity(DiagramExtractResult.class);
     }

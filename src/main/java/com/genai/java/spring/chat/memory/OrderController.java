@@ -2,7 +2,8 @@ package com.genai.java.spring.chat.memory;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.session.SessionService;
+import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -16,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderController {
     private final ChatClient chatClient;
     private final OrderStatusTools orderStatusTools;
-    private final ChatMemory chatMemory;
+    private final SessionService sessionService;
 
     private final static String SYSTEM_PROMPT = "You are Order Helper, a virtual assistant that helps users track their orders." +
             "Your tasks:" +
@@ -31,17 +32,17 @@ public class OrderController {
 
     public OrderController(@Qualifier("openAIChatClientWithMemory") ChatClient chatClient,
                            OrderStatusTools orderStatusTools,
-                           ChatMemory chatMemory) {
+                           SessionService sessionService) {
         this.chatClient = chatClient;
         this.orderStatusTools = orderStatusTools;
-        this.chatMemory = chatMemory;
+        this.sessionService = sessionService;
     }
 
     @PostMapping("/status")
     public String orderStatus(@RequestBody String message, @RequestHeader(value = "user-id") String userId) {
         log.info("Chat memory for current user: {}", userId);
-        chatMemory.get(userId).forEach(m ->
-                log.info("{}: {}", m.getMessageType(), m.getMetadata()));
+        sessionService.getActiveMessages(userId).forEach(activeMessage ->
+                log.info("{}: {}", activeMessage.getMessageType(), activeMessage.getMetadata()));
 
         String userMessage = message + ". user-id: " + userId;
 
@@ -49,7 +50,7 @@ public class OrderController {
                 .tools(orderStatusTools)
                 .system(SYSTEM_PROMPT)
                 .user(u -> u.text("User query: {userMessage}").param("userMessage", userMessage))
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, userId))
+                .advisors(SessionAdvisors.session(userId))
                 .call()
                 .content();
     }

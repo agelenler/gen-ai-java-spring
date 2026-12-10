@@ -15,8 +15,8 @@ import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import io.opentelemetry.api.OpenTelemetry;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.client.AdvisorParams;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -28,6 +28,7 @@ import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.model.tool.ToolExecutionResult;
+import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -186,7 +187,7 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
         return chatClient.prompt()
                 .system(system)
                 .user(goal)
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, id))
+                .advisors(SessionAdvisors.session(id))
                 .call()
                 .entity(Plan.class);
 
@@ -207,13 +208,13 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
     private ToolCallingChatOptions getToolCallingChatOptions(ToolCallback[] allTools) {
         return ToolCallingChatOptions.builder()
                 .toolCallbacks(allTools)
-                .internalToolExecutionEnabled(false) // we will drive the loop
                 .build();
     }
 
     private ChatResponse getChatResponse(String id, Prompt prompt) {
         return chatClient.prompt(prompt)
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, id))
+                .advisors(SessionAdvisors.session(id)
+                        .andThen(AdvisorParams.toolCallingAdvisorAutoRegister(false))) //handle tool calls manually.
                 .call()
                 .chatResponse();
     }
@@ -295,7 +296,7 @@ public class SecurityReviewAgentVision implements SecurityReviewAgent {
 
     private String getChatContent(String id, Prompt prompt) {
         return chatClient.prompt(prompt)
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, id))
+                .advisors(SessionAdvisors.session(id))
                 .call()
                 .content();
     }

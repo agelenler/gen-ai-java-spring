@@ -11,18 +11,15 @@ import com.genai.java.spring.rag.config.postprocessor.NeighbourStitchPostProcess
 import com.genai.java.spring.rag.config.preprocessor.DomainSynonymTransformer;
 import com.genai.java.spring.rag.rerank.processor.RerankPostProcessor;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.SafeGuardAdvisor;
 import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
+import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.VectorStoreChatMemoryAdvisor;
-import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.chat.memory.ChatMemoryRepository;
-import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.embedding.EmbeddingModel;
-import org.springframework.ai.huggingface.HuggingfaceChatModel;
+import org.springframework.ai.google.genai.GoogleGenAiChatModel;
 import org.springframework.ai.ollama.OllamaChatModel;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
@@ -30,12 +27,16 @@ import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.rag.generation.augmentation.ContextualQueryAugmenter;
 import org.springframework.ai.rag.preretrieval.query.expansion.MultiQueryExpander;
 import org.springframework.ai.rag.retrieval.search.VectorStoreDocumentRetriever;
+import org.springframework.ai.session.DefaultSessionService;
+import org.springframework.ai.session.EventFilter;
+import org.springframework.ai.session.SessionRepository;
+import org.springframework.ai.session.SessionService;
+import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.ai.transformer.splitter.TokenTextSplitter;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.SimpleVectorStore;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.pgvector.PgVectorStore;
-import org.springframework.ai.vertexai.gemini.VertexAiGeminiChatModel;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -44,6 +45,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Configuration
@@ -59,14 +61,15 @@ public class AIProviderConfig {
     @Value("classpath:/templates/query-expander-prompt.st")
     private Resource queryExpanderPrompt;
 
-    @Value("${spring.ai.openai.chat.options.model-vision}")
+    @Value("${spring.ai.openai.chat.model-vision}")
     private String openAIVisionModel;
 
-    @Value("${spring.ai.openai.chat.options.model-subagent}")
+    @Value("${spring.ai.openai.chat.model-subagent}")
     private String openAISubAgentModel;
 
 
-    private static final int MAX_MESSAGES = 5;
+    // Session memory windows count events and expand to include the start of a turn.
+    private static final int MAX_HISTORY_EVENTS = 5;
 
     @Bean("chatMemoryVectorStore")
     public VectorStore chatMemoryVectorStore(JdbcTemplate jdbcTemplate,
@@ -101,8 +104,7 @@ public class AIProviderConfig {
         return ChatClient.builder(openAiChatModel)
                 .defaultOptions(OpenAiChatOptions.builder()
                         .temperature(0.0) // deterministic rewrite
-                        .maxTokens(256) // short paraphrases
-                        .build());
+                        .maxTokens(256)); // short paraphrases
     }
 
     @Bean
@@ -144,10 +146,9 @@ public class AIProviderConfig {
     }
 
     @Bean
-    ChatMemory chatMemory(ChatMemoryRepository chatMemoryRepository) {
-        return MessageWindowChatMemory.builder()
-                .chatMemoryRepository(chatMemoryRepository)
-                .maxMessages(MAX_MESSAGES)
+    SessionService sessionService(SessionRepository sessionRepository) {
+        return DefaultSessionService.builder()
+                .sessionRepository(sessionRepository)
                 .build();
     }
 
@@ -170,29 +171,23 @@ public class AIProviderConfig {
 
     @Bean("openAIChatClientWithMemory")
     ChatClient openAIChatClientWithMemory(OpenAiChatModel openAiChatModel,
-                                          ChatMemory chatMemory,
-                                          PgVectorStore vectorStore) {
+                                          SessionService sessionService,
+                                          @Qualifier("chatMemoryVectorStore") VectorStore vectorStore) {
         return ChatClient.builder(openAiChatModel)
-//                .defaultAdvisors(PromptChatMemoryAdvisor.builder(chatMemory)
-//                        .systemPromptTemplate(new PromptTemplate(promptChatMemorySystemPrompt))
-//                        .build())
-                .defaultAdvisors(VectorStoreChatMemoryAdvisor.builder(vectorStore)
+                // .defaultSystem(promptChatMemorySystemPrompt)
+                .defaultAdvisors(withSessionMemory(sessionService,
+                        VectorStoreChatMemoryAdvisor.builder(vectorStore)
                                 .systemPromptTemplate(new PromptTemplate(vectorStoreMemorySystemPrompt))
                                 .defaultTopK(TOP_K)
-                                .build(),
-                        MessageChatMemoryAdvisor.builder(chatMemory).build())
+                                .build()))
                 .build();
     }
 
-    @Bean("vertexAIChatClient")
-    ChatClient vertexAIChatClient(VertexAiGeminiChatModel vertexAiGeminiChatModel) {
-        return ChatClient.builder(vertexAiGeminiChatModel).build();
+    @Bean("googleAIChatClient")
+    ChatClient googleAIChatClient(GoogleGenAiChatModel googleGenAiChatModel) {
+        return ChatClient.builder(googleGenAiChatModel).build();
     }
 
-    @Bean("huggingFaceChatClient")
-    ChatClient huggingFaceChatClient(HuggingfaceChatModel huggingfaceChatModel) {
-        return ChatClient.builder(huggingfaceChatModel).build();
-    }
 
     @Bean("ollamaChatClient")
     ChatClient ollamaChatClient(OllamaChatModel ollamaChatModel) {
@@ -224,28 +219,36 @@ public class AIProviderConfig {
     ChatClient openAIAgentChatClientVision(OpenAiChatModel openAiChatModel) {
         return ChatClient.builder(openAiChatModel)
                 .defaultOptions(ChatOptions.builder()
-                        .model(openAIVisionModel)
-                        .build())
+                        .model(openAIVisionModel))
                 .build();
     }
 
     @Bean("openAIAgentChatClient")
-    ChatClient openAIAgentChatClient(OpenAiChatModel openAiChatModel, ChatMemory chatMemory, ContentSanitizerAdvisor contentSanitizerAdvisor) {
+    ChatClient openAIAgentChatClient(OpenAiChatModel openAiChatModel,
+                                     SessionService sessionService,
+                                     ContentSanitizerAdvisor contentSanitizerAdvisor) {
         return ChatClient.builder(openAiChatModel)
-                .defaultAdvisors(contentSanitizerAdvisor, MessageChatMemoryAdvisor.builder(chatMemory).build())
+                .defaultAdvisors(withSessionMemory(sessionService, contentSanitizerAdvisor))
                 .build();
     }
 
     @Bean("openAIAgentChatClientSubAgent")
     ChatClient openAIAgentChatClientSubAgent(OpenAiChatModel openAiChatModel,
-                                             ChatMemory chatMemory,
+                                             SessionService sessionService,
                                              ContentSanitizerAdvisor contentSanitizerAdvisor) {
         return ChatClient.builder(openAiChatModel)
                 .defaultOptions(ChatOptions.builder()
-                        .model(openAISubAgentModel)
-                        .build())
-                .defaultAdvisors(contentSanitizerAdvisor, MessageChatMemoryAdvisor.builder(chatMemory).build())
+                        .model(openAISubAgentModel))
+                .defaultAdvisors(withSessionMemory(sessionService, contentSanitizerAdvisor))
                 .build();
+    }
+
+    private List<Advisor> withSessionMemory(SessionService sessionService, Advisor... otherAdvisors) {
+        List<Advisor> advisors = new ArrayList<>(List.of(otherAdvisors));
+        advisors.addAll(SessionAdvisors.builder(sessionService)
+                .memory(memory -> memory.eventFilter(EventFilter.lastN(MAX_HISTORY_EVENTS)))
+                .build());
+        return advisors;
     }
 
     @Bean

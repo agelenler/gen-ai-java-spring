@@ -29,12 +29,11 @@ public class DockerModelRunnerController {
 
     @PostMapping("/linkedin-post-generator")
     public ChatClientResponse generateLinkedinPost(@RequestBody String message) {
-        ChatOptions chatOptions = ChatOptions.builder()
+        var chatOptions = ChatOptions.builder()
                 .model("ai/qwen3-vl")
                 .maxTokens(500) // output token
                 .temperature(2.0)
-                .topP(0.1)
-                .build();
+                .topP(0.1);
         return chatClient.prompt()
                 .options(chatOptions)
                 .system(SYSTEM_PROMPT)

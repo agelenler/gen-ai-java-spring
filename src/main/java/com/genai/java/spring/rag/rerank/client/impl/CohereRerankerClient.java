@@ -1,9 +1,5 @@
 package com.genai.java.spring.rag.rerank.client.impl;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.genai.java.spring.rag.config.data.RagConfigData;
 import com.genai.java.spring.rag.rerank.client.RerankerClient;
 import com.genai.java.spring.rag.rerank.exception.RerankException;
@@ -13,6 +9,10 @@ import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -22,11 +22,11 @@ import java.util.List;
 @Component
 public class CohereRerankerClient implements RerankerClient {
     private final RagConfigData.RerankProperties rerankProperties;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
-    public CohereRerankerClient(RagConfigData ragConfigData, ObjectMapper objectMapper) {
+    public CohereRerankerClient(RagConfigData ragConfigData, JsonMapper jsonMapper) {
         this.rerankProperties = ragConfigData.getRerank();
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
     }
 
     @Override
@@ -45,10 +45,10 @@ public class CohereRerankerClient implements RerankerClient {
     }
 
     private ObjectNode getJsonEntityFromRerank(String query, List<String> documents) {
-        ObjectNode root = objectMapper.createObjectNode();
+        ObjectNode root = jsonMapper.createObjectNode();
         root.put("model", this.rerankProperties.getModel());
         root.put("query", query);
-        ArrayNode docs = objectMapper.createArrayNode();
+        ArrayNode docs = jsonMapper.createArrayNode();
         for (String d : documents) {
             docs.add(d);
         }
@@ -61,10 +61,10 @@ public class CohereRerankerClient implements RerankerClient {
         HttpPost httpPostRequest = new HttpPost(this.rerankProperties.getUrl());
         httpPostRequest.addHeader("Authorization", "Bearer " + this.rerankProperties.getApiKey());
         httpPostRequest.addHeader("Content-Type", "application/json");
-        httpPostRequest.setEntity(new StringEntity(objectMapper.writeValueAsString(root), StandardCharsets.UTF_8));
+        httpPostRequest.setEntity(new StringEntity(jsonMapper.writeValueAsString(root), StandardCharsets.UTF_8));
         return httpClient.execute(httpPostRequest, response -> {
             try (HttpEntity entity = response.getEntity()) {
-                return objectMapper.readTree(entity.getContent());
+                return jsonMapper.readTree(entity.getContent());
             }
         });
     }

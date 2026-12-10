@@ -1,11 +1,11 @@
 package com.genai.java.spring.multimodality.speechtotext;
 
+import com.openai.models.audio.AudioResponseFormat;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.audio.transcription.AudioTranscriptionPrompt;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.openai.OpenAiAudioTranscriptionModel;
 import org.springframework.ai.openai.OpenAiAudioTranscriptionOptions;
-import org.springframework.ai.openai.api.OpenAiAudioApi;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -38,13 +38,14 @@ public class MeetingAssistantController {
     public String transcribeAndSummarizeMeetingNotes(@RequestPart("file") MultipartFile file, @RequestPart("message") String message) {
         log.info("Received file: {} ({} bytes) with message: {}", file.getOriginalFilename(), file.getSize(), message);
 
-//        OpenAiAudioTranscriptionOptions audioOptions = OpenAiAudioTranscriptionOptions.builder()
-//                .model("whisper-1")
-//                .responseFormat(OpenAiAudioApi.TranscriptResponseFormat.VTT) // json, srt, text
-//                .temperature(0.7f)
-//                .language("en")
-//                .prompt(message) // provide context to improve the transcription accuracy
-//                .build();
+//        OpenAiAudioTranscriptionOptions audioOptions =
+//                OpenAiAudioTranscriptionOptions.builder()
+//                        .model("whisper-1")
+//                        .responseFormat(AudioResponseFormat.VTT)
+//                        .temperature(0.7f)
+//                        .language("en")
+//                        .prompt(message)
+//                        .build();
 
         AudioTranscriptionPrompt transcriptionPrompt = new AudioTranscriptionPrompt(file.getResource());
 
@@ -72,7 +73,6 @@ public class MeetingAssistantController {
                         .param("transcript", transcript))
                 .call()
                 .content();
-
 
 
     }

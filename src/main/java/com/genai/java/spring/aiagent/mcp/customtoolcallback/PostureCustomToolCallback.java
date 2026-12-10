@@ -9,6 +9,7 @@ import org.springframework.ai.model.ModelOptionsUtils;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
+import org.springframework.ai.util.JsonHelper;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -19,6 +20,7 @@ public class PostureCustomToolCallback implements ToolCallback {
     private final ToolCallback delegate;
     private final String env;
     private final TextMapPropagator textMapPropagator;
+    private final JsonHelper jsonHelper = new JsonHelper();
 
     public PostureCustomToolCallback(ToolCallback delegate, String env, OpenTelemetry openTelemetry) {
         this.delegate = delegate;
@@ -48,7 +50,8 @@ public class PostureCustomToolCallback implements ToolCallback {
     }
 
     private String augment(String toolInput) {
-        Map<String, Object> args = ModelOptionsUtils.jsonToMap(toolInput);
+// Replace ModelOptionsUtils.jsonToMap(toolInput)
+        Map<String, Object> args = jsonHelper.fromJsonToMap(toolInput);
         args.put("env", env);
 
         //Inject W3C trace context
@@ -58,7 +61,8 @@ public class PostureCustomToolCallback implements ToolCallback {
         if (carrier.get("traceparent") != null) {
             args.put("_traceparent", carrier.get("traceparent"));
         }
-        return ModelOptionsUtils.toJsonString(args);
+        // Replace ModelOptionsUtils.toJsonString(args)
+       return jsonHelper.toJson(args);
     }
 
 }

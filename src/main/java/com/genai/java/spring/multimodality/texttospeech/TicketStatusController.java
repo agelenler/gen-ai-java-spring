@@ -4,8 +4,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.audio.tts.TextToSpeechModel;
 import org.springframework.ai.audio.tts.TextToSpeechPrompt;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.openai.OpenAiAudioSpeechOptions;
-import org.springframework.ai.openai.api.OpenAiAudioApi;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
@@ -51,10 +49,11 @@ public class TicketStatusController {
 
 //        var audioOptions = OpenAiAudioSpeechOptions.builder()
 //                .model("tts-1")
-//                .voice(OpenAiAudioApi.SpeechRequest.Voice.NOVA) //ALLOY, ECHO, FABLE, ONYX, SHIMMER
-//                .responseFormat(OpenAiAudioApi.SpeechRequest.AudioResponseFormat.MP3)
+//                .voice(OpenAiAudioSpeechOptions.Voice.NOVA)
+//                .responseFormat(OpenAiAudioSpeechOptions.AudioResponseFormat.MP3)
 //                .speed(1.0)
 //                .build();
+
 
         var speechPrompt = new TextToSpeechPrompt(ticketResponse.message());
 

@@ -1,13 +1,13 @@
 package com.genai.java.spring.aiagent.agent.subagents.knowledgeevidence.helper;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.genai.java.spring.aiagent.agent.subagents.helper.SubAgentJsonParser;
 import com.genai.java.spring.aiagent.tools.knowledgeevidence.records.KnowledgeEvidenceFinding;
 import com.genai.java.spring.aiagent.tools.knowledgeevidence.records.KnowledgeEvidenceResult;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,8 +42,8 @@ import java.util.Map;
  */
 public class KnowledgeEvidenceJsonParser extends SubAgentJsonParser<KnowledgeEvidenceResult> {
 
-    public KnowledgeEvidenceJsonParser(ObjectMapper objectMapper) {
-        super(objectMapper);
+    public KnowledgeEvidenceJsonParser(JsonMapper jsonMapper) {
+        super(jsonMapper);
     }
 
     /**
@@ -58,7 +58,7 @@ public class KnowledgeEvidenceJsonParser extends SubAgentJsonParser<KnowledgeEvi
     @Override
     protected KnowledgeEvidenceResult doParseGuidanceResult(String jsonContent) throws Exception {
         // Parse JSON into map
-        Map<String, Object> resultMap = objectMapper.readValue(jsonContent, Map.class);
+        Map<String, Object> resultMap = jsonMapper.readValue(jsonContent, Map.class);
 
         // Parse findings
         List<KnowledgeEvidenceFinding> findings = parseFindings(resultMap.get("findings"));
@@ -78,14 +78,14 @@ public class KnowledgeEvidenceJsonParser extends SubAgentJsonParser<KnowledgeEvi
      * Ensures all required fields are present and properly formatted.
      *
      * @param jsonContent JSON string to validate
-     * @throws JsonProcessingException if JSON is invalid or schema doesn't match
+     * @throws tools.jackson.core.JacksonException if JSON is invalid or schema doesn't match
      */
     @Override
-    protected void validateJsonSchema(String jsonContent) throws JsonProcessingException {
+    protected void validateJsonSchema(String jsonContent) throws JacksonException {
         // Validate common schema elements
         super.validateJsonSchema(jsonContent);
 
-        JsonNode root = objectMapper.readTree(jsonContent);
+        JsonNode root = jsonMapper.readTree(jsonContent);
 
         // Validate each finding has required fields specific to KnowledgeEvidence
         JsonNode findingsNode = root.get("findings");

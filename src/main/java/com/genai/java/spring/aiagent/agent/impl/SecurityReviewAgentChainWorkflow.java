@@ -1,8 +1,5 @@
 package com.genai.java.spring.aiagent.agent.impl;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.genai.java.spring.aiagent.agent.SecurityReviewAgent;
 import com.genai.java.spring.aiagent.agent.records.Plan;
 import com.genai.java.spring.aiagent.dataaccess.helper.ReviewStateRepositoryHelper;
@@ -18,8 +15,8 @@ import com.genai.java.spring.aiagent.tools.diagram.DiagramTools;
 import com.genai.java.spring.aiagent.tools.exception.ToolExecutionException;
 import com.genai.java.spring.aiagent.tools.posture.PostureTools;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.client.AdvisorParams;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -30,11 +27,15 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.model.tool.ToolCallingManager;
 import org.springframework.ai.model.tool.ToolExecutionResult;
+import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -51,7 +52,7 @@ public class SecurityReviewAgentChainWorkflow implements SecurityReviewAgent {
     private static final String DIAGRAM_EXTRACT = "diagram_extract";
 
     private final ChatClient chatClient;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
     private final ToolCallingManager toolCallingManager;
     private final ToolCallback[] diagramTools;
     private final ToolCallback[] postureTools;
@@ -64,14 +65,14 @@ public class SecurityReviewAgentChainWorkflow implements SecurityReviewAgent {
     private static final int MAX_TOOL_CALL_STEPS_FOLLOW_UP = 1; // keep follow-ups tight
 
     public SecurityReviewAgentChainWorkflow(@Qualifier("openAIAgentChatClient") ChatClient chatClient,
-                                            ObjectMapper objectMapper,
+                                            JsonMapper jsonMapper,
                                             DiagramTools diagramTools,
                                             PostureTools postureTools,
                                             AsyncEvidenceTools asyncEvidenceTools,
                                             PromptSerializer promptSerializer,
                                             ReviewStateRepositoryHelper reviewStateRepositoryHelper) {
         this.chatClient = chatClient;
-        this.objectMapper = objectMapper;
+        this.jsonMapper = jsonMapper;
         this.promptSerializer = promptSerializer;
         this.reviewStateRepositoryHelper = reviewStateRepositoryHelper;
         this.toolCallingManager = ToolCallingManager.builder().build();
@@ -235,7 +236,7 @@ public class SecurityReviewAgentChainWorkflow implements SecurityReviewAgent {
                 Plan plan = chatClient.prompt()
                         .system(system)
                         .user(goal.toString())
-                        .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, id))
+                        .advisors(SessionAdvisors.session(id))
                         .call()
                         .entity(Plan.class);
                 log.info("Successfully received plan for id={} on attempt {}", id, attempt);
@@ -287,7 +288,6 @@ public class SecurityReviewAgentChainWorkflow implements SecurityReviewAgent {
     private ToolCallingChatOptions getToolCallingChatOptions(ToolCallback[] tools) {
         return ToolCallingChatOptions.builder()
                 .toolCallbacks(tools)
-                .internalToolExecutionEnabled(false) // we will drive the loop
                 .build();
     }
 
@@ -315,7 +315,8 @@ public class SecurityReviewAgentChainWorkflow implements SecurityReviewAgent {
 
     private ChatResponse getChatResponse(String id, Prompt prompt) {
         return chatClient.prompt(prompt)
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, id))
+                .advisors(SessionAdvisors.session(id)
+                        .andThen(AdvisorParams.toolCallingAdvisorAutoRegister(false))) //handle tool calls manually.
                 .call()
                 .chatResponse();
     }
@@ -326,7 +327,7 @@ public class SecurityReviewAgentChainWorkflow implements SecurityReviewAgent {
                 List<ToolResponseMessage.ToolResponse> toolResponses = toolResponseMessage.getResponses();
                 for (ToolResponseMessage.ToolResponse toolResponse : toolResponses) {
                     try {
-                        var map = objectMapper.readValue(toolResponse.responseData(), new TypeReference<Map<String, Object>>() {
+                        var map = jsonMapper.readValue(toolResponse.responseData(), new TypeReference<Map<String, Object>>() {
                         });
                         Object err = map.get("error");
                         if (err != null && !String.valueOf(err).isBlank()) {
@@ -376,7 +377,7 @@ public class SecurityReviewAgentChainWorkflow implements SecurityReviewAgent {
 
     private String getChatContent(String id, Prompt prompt) {
         return chatClient.prompt(prompt)
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, id))
+                .advisors(SessionAdvisors.session(id))
                 .call()
                 .content();
     }
@@ -451,11 +452,11 @@ public class SecurityReviewAgentChainWorkflow implements SecurityReviewAgent {
                 for (var response : toolResponseMessage.getResponses()) {
                     if (DIAGRAM_EXTRACT.equals(response.name())) {
                         try {
-                            var data = objectMapper.readValue(response.responseData(),
+                            var data = jsonMapper.readValue(response.responseData(),
                                     new TypeReference<Map<String, Object>>() {
                                     });
                             payload.putAll(data);
-                        } catch (JsonProcessingException e) {
+                        } catch (JacksonException e) {
                             log.warn("Failed to parse diagram extraction payload: {}", e.getMessage());
                         }
                     }

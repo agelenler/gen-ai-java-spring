@@ -102,12 +102,11 @@ spring:
         max-document-batch-size: 10_000
     openai:
       api-key: ${OPENAI_API_KEY} # dummy-string # ${HUGGINGFACE_API_KEY} #
-#      base-url: http://localhost:12434/engines/llama.cpp # http://localhost:11434 # https://c36lms1cq3pw5m7e.us-east-1.aws.endpoints.huggingface.cloud # https://router.huggingface.co
+#      base-url: http://localhost:12434/engines/llama.cpp # http://localhost:11434 # https://c36lms1cq3pw5m7e.us-east-1.aws.endpoints.huggingface.cloud #  https://router.huggingface.co/v1
       chat:
-        options:
-          model: gpt-4o-mini  # gpt-4o # gpt-5.2 # gpt-3.5-turbo # ai/gemma3 # mistral:7b # Qwen/Qwen2.5-Coder-7B-Instruct
-          model-vision: gpt-4.1-mini
-          model-subagent: gpt-4o-mini
+        model: gpt-4o-mini  # gpt-4o # gpt-5.2 # gpt-3.5-turbo # ai/gemma3 # mistral:7b # Qwen/Qwen2.5-Coder-7B-Instruct #deepseek-ai/DeepSeek-R1:fastest
+        model-vision: gpt-4.1-mini
+        model-subagent: gpt-4o-mini
 #      embedding:
 #        options:
 #          model: ai/mxbai-embed-large
@@ -132,22 +131,20 @@ spring:
             response-format: MP3     # text | json | verbose_json | srt | vtt
             speed: 1.5
             language: en
-    vertex:
-      ai:
-        gemini:
-          project-id: project-a82217dd-7228-46da-a70
-          location: us-central1
-          chat:
-            options:
-              model: gemini-2.0-flash
-    huggingface:
-      chat:
-        api-key: ${HUGGINGFACE_API_KEY}
-        url: https://g6njgidlsy6hcszr.us-east-1.aws.endpoints.huggingface.cloud
-        options:
-          model: Qwen/Qwen2.5-Coder-7B-Instruct
-          max-new-tokens: 1024
-          temperature: 0.7
+    google:
+      genai:
+        project-id: project-a82217dd-7228-46da-a70
+        location: us-central1
+        chat:
+          model: gemini-2.0-flash
+#    huggingface:
+#      chat:
+#        api-key: ${HUGGINGFACE_API_KEY}
+#        url: https://g6njgidlsy6hcszr.us-east-1.aws.endpoints.huggingface.cloud
+#        options:
+#          model: Qwen/Qwen2.5-Coder-7B-Instruct
+#          max-new-tokens: 1024
+#          temperature: 0.7
     ollama:
       base-url: http://localhost:11434
       chat:
@@ -193,7 +190,7 @@ management:
     enabled: true
     sampling:
       probability: 1.0
-#  otlp:
-#    tracing:
-#      endpoint: http://localhost:4317
-#      transport: GRPC
+  otlp:
+    tracing:
+      endpoint: http://localhost:4317
+      transport: GRPC

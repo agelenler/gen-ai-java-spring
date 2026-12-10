@@ -1,8 +1,5 @@
 package com.genai.java.spring.aiagent.service.impl;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.genai.java.spring.aiagent.dto.StoredMessage;
 import com.genai.java.spring.aiagent.service.PromptSerializer;
 import lombok.extern.slf4j.Slf4j;
@@ -13,6 +10,9 @@ import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.stereotype.Service;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.Map;
@@ -21,10 +21,10 @@ import java.util.Map;
 @Service
 public class PromptSerializerImpl implements PromptSerializer {
 
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
-    public PromptSerializerImpl(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
+    public PromptSerializerImpl(JsonMapper jsonMapper) {
+        this.jsonMapper = jsonMapper;
     }
 
     @Override
@@ -32,10 +32,10 @@ public class PromptSerializerImpl implements PromptSerializer {
         try {
             // Convert prompt messages to StoredMessage format
             List<StoredMessage> storedMessages = toStoredMessage(prompt);
-            String conversationJson = objectMapper.writeValueAsString(storedMessages);
+            String conversationJson = jsonMapper.writeValueAsString(storedMessages);
             log.info("Serialized prompt for runId={} checkpoint={}", runId, checkpoint);
             return conversationJson;
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("Error serializing prompt: {}", e.getMessage());
             throw new RuntimeException("Failed to serialize prompt", e);
         }
@@ -45,7 +45,7 @@ public class PromptSerializerImpl implements PromptSerializer {
     public Prompt deserialize(String conversationJson) {
         try {
             log.info("Deserializing prompt from Json={}", conversationJson);
-            List<StoredMessage> storedMessages = objectMapper.readValue(conversationJson,
+            List<StoredMessage> storedMessages = jsonMapper.readValue(conversationJson,
                     new TypeReference<>() {
                     });
             List<Message> messages = storedMessages.stream().map(storedMessage -> {
@@ -63,7 +63,7 @@ public class PromptSerializerImpl implements PromptSerializer {
             }).toList();
 
             return new Prompt(messages);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             log.error("Error deserializing prompt: {}", e.getMessage());
             throw new RuntimeException("Failed to deserialize prompt", e);
         }

@@ -1,7 +1,6 @@
 package com.genai.java.spring.chat.openai;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.hc.client5.http.classic.methods.HttpPost;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
@@ -9,6 +8,7 @@ import org.apache.hc.core5.http.HttpHeaders;
 import org.apache.hc.core5.http.io.entity.EntityUtils;
 import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.util.List;
@@ -26,10 +26,10 @@ public class OpenAIService {
             "Use a friendly and approachable tone while maintaining professionalism. " +
             "Do not answer anything other than the summarization. If the question is not about summarization, respond with 'I can only help with summarization tasks.'";
 
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
-    public OpenAIService(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
+    public OpenAIService(JsonMapper jsonMapper) {
+        this.jsonMapper = jsonMapper;
     }
 
     public String chat(String prompt) throws OpenAIChatException {
@@ -61,13 +61,13 @@ public class OpenAIService {
                 "model", OPENAI_MODEL,
                 "messages", List.of(userMessage, systemMessage)
         );
-        String requestBody = objectMapper.writeValueAsString(body);
+        String requestBody = jsonMapper.writeValueAsString(body);
         request.setEntity(new StringEntity(requestBody));
         return request;
     }
 
     private String parseResponse(String response) throws JsonProcessingException {
-        Map<String, Object> openAIResponse = objectMapper.readValue(response, Map.class);
+        Map<String, Object> openAIResponse = jsonMapper.readValue(response, Map.class);
         return openAIResponse.get("choices").toString();
     }
 }

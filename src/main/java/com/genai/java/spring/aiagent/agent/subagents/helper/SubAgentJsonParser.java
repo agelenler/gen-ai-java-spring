@@ -1,9 +1,9 @@
 package com.genai.java.spring.aiagent.agent.subagents.helper;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 
@@ -17,10 +17,10 @@ import java.util.List;
 @Slf4j
 public abstract class SubAgentJsonParser<R> {
 
-    protected final ObjectMapper objectMapper;
+    protected final JsonMapper jsonMapper;
 
-    protected SubAgentJsonParser(ObjectMapper objectMapper) {
-        this.objectMapper = objectMapper;
+    protected SubAgentJsonParser(JsonMapper jsonMapper) {
+        this.jsonMapper = jsonMapper;
     }
 
     /**
@@ -48,9 +48,9 @@ public abstract class SubAgentJsonParser<R> {
      * Calls validateCommonSchema() for common fields, then delegates to subclass for domain-specific validation.
      *
      * @param jsonContent JSON string to validate
-     * @throws JsonProcessingException if JSON is invalid or schema doesn't match
+     * @throws JacksonException if JSON is invalid or schema doesn't match
      */
-    protected void validateJsonSchema(String jsonContent) throws JsonProcessingException {
+    protected void validateJsonSchema(String jsonContent) throws JacksonException {
         // Validate common schema elements
         validateCommonSchema(jsonContent);
         // Subclasses should override to add domain-specific validation
@@ -90,10 +90,10 @@ public abstract class SubAgentJsonParser<R> {
      * Subclasses should override to add domain-specific field validation.
      *
      * @param jsonContent JSON string to validate
-     * @throws JsonProcessingException if validation fails
+     * @throws JacksonException if validation fails
      */
-    protected void validateCommonSchema(String jsonContent) throws JsonProcessingException {
-        JsonNode root = objectMapper.readTree(jsonContent);
+    protected void validateCommonSchema(String jsonContent) throws JacksonException {
+        JsonNode root = jsonMapper.readTree(jsonContent);
 
         // Validate root is an object
         if (!root.isObject()) {
